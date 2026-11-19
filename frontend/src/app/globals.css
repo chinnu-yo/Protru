@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+@theme {
+  --color-canvas: #FAFAFA;
+  --color-surface: #FFFFFF;
+  --color-primary: #09090B;
+  --color-secondary: #52525B;
+  --color-border: #E4E4E7;
+  
+  --color-cobalt: #2563EB;
+  --color-cobalt-hover: #1D4ED8;
+  
+  --color-status-escrow: #D97706;
+  --color-status-escrow-bg: #FEF3C7;
+  --color-status-verified: #059669;
+  --color-status-verified-bg: #D1FAE5;
+  --color-status-disputed: #DC2626;
+  --color-status-disputed-bg: #FEE2E2;
+
+  --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font-space-grotesk), sans-serif;
+  --font-mono: var(--font-jetbrains-mono), monospace;
+}
+
+:root {
+  --canvas: #FAFAFA;
+  --surface: #FFFFFF;
+  --primary: #09090B;
+  --secondary: #52525B;
+  --border: #E4E4E7;
+  --cobalt: #2563EB;
+  --cobalt-hover: #1D4ED8;
+}
+
+body {
+  background-color: #FAFAFA;
+  color: #09090B;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+.font-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.tracking-display {
+  letter-spacing: -0.02em;
+}
+
+/* Custom scrollbar for sleek fintech look */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #FAFAFA;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #D4D4D8;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #A1A1AA;
+}
