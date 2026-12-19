@@ -21,8 +21,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Protru — Protocol for Trust",
-  description: "Turning informal handshakes into guaranteed payouts. AI-powered contracts with peer-to-peer escrow.",
+  title: "Paytm SafePay × ProTru — AI-Verified Milestone Escrow",
+  description:
+    "Turning informal handshakes into guaranteed payouts. AI-scoped milestone contracts locked via Paytm Wallet & UPI Reserve Pay.",
 };
 
 export default function RootLayout({
@@ -31,11 +32,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable}`}>
-      <head>
-        <script src="https://checkout.razorpay.com/v1/checkout.js" async />
-      </head>
-      <body suppressHydrationWarning className="font-sans bg-canvas text-primary antialiased min-h-screen selection:bg-cobalt selection:text-white">
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${inter.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable}`}
+    >
+      <body
+        suppressHydrationWarning
+        className="font-sans bg-canvas text-primary antialiased min-h-screen selection:bg-paytm-cyan selection:text-paytm-navy"
+      >
         {children}
       </body>
     </html>

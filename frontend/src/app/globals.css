@@ -6,10 +6,15 @@
   --color-primary: #09090B;
   --color-secondary: #52525B;
   --color-border: #E4E4E7;
-  
-  --color-cobalt: #2563EB;
-  --color-cobalt-hover: #1D4ED8;
-  
+
+  /* Paytm Navy & Paytm Cyan Brand Accents */
+  --color-paytm-navy: #002970;
+  --color-paytm-navy-hover: #001E54;
+  --color-paytm-cyan: #00BAF2;
+  --color-paytm-cyan-hover: #009FD1;
+  --color-cobalt: #002970;
+  --color-cobalt-hover: #001E54;
+
   --color-status-escrow: #D97706;
   --color-status-escrow-bg: #FEF3C7;
   --color-status-verified: #059669;
@@ -28,8 +33,8 @@
   --primary: #09090B;
   --secondary: #52525B;
   --border: #E4E4E7;
-  --cobalt: #2563EB;
-  --cobalt-hover: #1D4ED8;
+  --paytm-navy: #002970;
+  --paytm-cyan: #00BAF2;
 }
 
 body {
@@ -46,7 +51,6 @@ body {
   letter-spacing: -0.02em;
 }
 
-/* Custom scrollbar for sleek fintech look */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;

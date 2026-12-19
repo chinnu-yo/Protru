@@ -1,205 +1,127 @@
 """
-Protru — Wallet router: Razorpay order creation, payment verification, demo top-up.
+Protru — Wallet router: Simulated Paytm Wallet (PPI) & UPI Reserve Pay ledger.
 """
 
-import os
-import hmac
-import hashlib
-
-from dotenv import load_dotenv
-
-# Load from default cwd or backend/.env
-_env_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".env"))
-if os.path.exists(_env_path):
-    load_dotenv(dotenv_path=_env_path, override=True)
-else:
-    load_dotenv(override=True)
+import uuid
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from database import get_db
 from models import User, Transaction
 from routers.auth import get_current_user
 
-try:
-    import razorpay
-
-    _rzp_available = True
-except Exception as _e:
-    import logging
-    logging.getLogger("protru.wallet").warning(f"Failed to import razorpay: {_e}")
-    _rzp_available = False
-
-
-def _get_razorpay_client(key_id: str, key_secret: str):
-    import logging
-    logger = logging.getLogger("protru.wallet")
-    logger.info(f"_get_razorpay_client: rzp_available={_rzp_available}, key_id={bool(key_id)}, key_secret={bool(key_secret)}")
-    if not _rzp_available or not key_id or not key_secret:
-        return None
-    try:
-        return razorpay.Client(auth=(key_id, key_secret))
-    except Exception as e:
-        logger.error(f"Error initializing razorpay.Client: {e}")
-        return None
-
-
-router = APIRouter(prefix="/api/wallet", tags=["Wallet"])
+router = APIRouter(prefix="/api/wallet", tags=["Paytm Wallet"])
 
 
 # ---------------------------------------------------------------------------
 # Schemas
 # ---------------------------------------------------------------------------
-class CreateOrderRequest(BaseModel):
-    amount_inr: float
+class PaytmTopupRequest(BaseModel):
+    amount_inr: float = Field(..., gt=0, description="Amount in INR to load into simulated Paytm Wallet")
+    payment_method: Optional[str] = Field(
+        default="UPI Reserve Pay",
+        description="Simulated funding rail: Paytm Wallet (PPI) or UPI Reserve Pay",
+    )
 
 
-class CreateOrderResponse(BaseModel):
-    order_id: str
-    amount: int  # paise
-    currency: str
-    key_id: str
-
-
-class VerifyPaymentRequest(BaseModel):
-    razorpay_order_id: str
-    razorpay_payment_id: str
-    razorpay_signature: str
-    amount_inr: float
-
-
-class VerifyPaymentResponse(BaseModel):
+class PaytmTopupResponse(BaseModel):
     status: str
     new_balance: float
+    paytm_ref_id: str
+    channel: str
 
 
-class DemoTopupRequest(BaseModel):
-    amount_inr: float
+class TransactionOut(BaseModel):
+    id: int
+    type: str
+    amount: float
+    paytm_ref_id: Optional[str] = None
+    description: Optional[str] = None
+    created_at: str
 
 
-class DemoTopupResponse(BaseModel):
-    status: str
-    new_balance: float
+# ---------------------------------------------------------------------------
+# Shared helper
+# ---------------------------------------------------------------------------
+def _credit_paytm_wallet(
+    user: User, amount_inr: float, payment_method: str, db: Session
+) -> PaytmTopupResponse:
+    if amount_inr <= 0:
+        raise HTTPException(400, "Amount must be greater than zero")
+
+    ref_id = f"PTM_WLT_{uuid.uuid4().hex[:8].upper()}"
+    user.available_balance = round(user.available_balance + amount_inr, 2)
+
+    txn = Transaction(
+        user_id=user.id,
+        type="paytm_topup",
+        amount=amount_inr,
+        paytm_ref_id=ref_id,
+        description=f"Loaded ₹{amount_inr:,.2f} via {payment_method}",
+    )
+    db.add(txn)
+    db.commit()
+    db.refresh(user)
+
+    return PaytmTopupResponse(
+        status="credited",
+        new_balance=user.available_balance,
+        paytm_ref_id=ref_id,
+        channel=payment_method,
+    )
 
 
 # ---------------------------------------------------------------------------
 # Routes
 # ---------------------------------------------------------------------------
-@router.post("/create-order", response_model=CreateOrderResponse)
-def create_order(
-    body: CreateOrderRequest,
-    current_user: User = Depends(get_current_user),
-):
-    """Create a Razorpay order for wallet top-up."""
-    if body.amount_inr <= 0:
-        raise HTTPException(400, "Amount must be positive")
-
-    if os.path.exists(_env_path):
-        load_dotenv(dotenv_path=_env_path, override=True)
-    else:
-        load_dotenv(override=True)
-    key_id = os.getenv("RAZORPAY_KEY_ID", "").strip()
-    key_secret = os.getenv("RAZORPAY_KEY_SECRET", "").strip()
-
-    if not key_id or not key_secret or key_id.startswith("rzp_test_your"):
-        raise HTTPException(
-            503,
-            "Razorpay not configured. Use /api/wallet/demo-topup as fallback.",
-        )
-
-    client = _get_razorpay_client(key_id, key_secret)
-    if not client:
-        raise HTTPException(
-            503,
-            "Razorpay SDK not available. Use /api/wallet/demo-topup as fallback.",
-        )
-
-    amount_paise = int(body.amount_inr * 100)
-    order = client.order.create(
-        data={
-            "amount": amount_paise,
-            "currency": "INR",
-            "receipt": f"protru_user_{current_user.id}",
-        }
-    )
-
-    return CreateOrderResponse(
-        order_id=order["id"],
-        amount=amount_paise,
-        currency="INR",
-        key_id=key_id,
-    )
-
-
-@router.post("/verify-payment", response_model=VerifyPaymentResponse)
-def verify_payment(
-    body: VerifyPaymentRequest,
+@router.post("/paytm-topup", response_model=PaytmTopupResponse)
+def paytm_topup(
+    body: PaytmTopupRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Verify Razorpay payment signature and credit the wallet."""
-    if os.path.exists(_env_path):
-        load_dotenv(dotenv_path=_env_path, override=True)
-    else:
-        load_dotenv(override=True)
-    key_secret = os.getenv("RAZORPAY_KEY_SECRET", "").strip()
-    if not key_secret:
-        raise HTTPException(500, "Razorpay secret key not configured on server")
-
-    # Verify signature using HMAC-SHA256
-    message = f"{body.razorpay_order_id}|{body.razorpay_payment_id}"
-    expected_signature = hmac.new(
-        key_secret.encode(),
-        message.encode(),
-        hashlib.sha256,
-    ).hexdigest()
-
-    if not hmac.compare_digest(expected_signature, body.razorpay_signature):
-        raise HTTPException(400, "Payment verification failed — invalid signature")
-
-    # Credit user wallet
-    current_user.available_balance += body.amount_inr
-
-    # Record transaction
-    txn = Transaction(
-        user_id=current_user.id,
-        type="topup",
-        amount=body.amount_inr,
-        razorpay_order_id=body.razorpay_order_id,
-        razorpay_payment_id=body.razorpay_payment_id,
-    )
-    db.add(txn)
-    db.commit()
-    db.refresh(current_user)
-
-    return VerifyPaymentResponse(
-        status="verified", new_balance=current_user.available_balance
+    """Simulate loading funds into Paytm Wallet / UPI Reserve Pay ledger."""
+    return _credit_paytm_wallet(
+        current_user, body.amount_inr, body.payment_method or "UPI Reserve Pay", db
     )
 
 
-@router.post("/demo-topup", response_model=DemoTopupResponse)
+@router.post("/demo-topup", response_model=PaytmTopupResponse)
 def demo_topup(
-    body: DemoTopupRequest,
+    body: PaytmTopupRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Fallback: instantly credit wallet without Razorpay (for live demo)."""
-    if body.amount_inr <= 0:
-        raise HTTPException(400, "Amount must be positive")
-
-    current_user.available_balance += body.amount_inr
-
-    txn = Transaction(
-        user_id=current_user.id,
-        type="demo_topup",
-        amount=body.amount_inr,
+    """Instant simulated Paytm Wallet load."""
+    return _credit_paytm_wallet(
+        current_user, body.amount_inr, body.payment_method or "Paytm Wallet (PPI)", db
     )
-    db.add(txn)
-    db.commit()
-    db.refresh(current_user)
 
-    return DemoTopupResponse(
-        status="credited", new_balance=current_user.available_balance
+
+@router.get("/transactions", response_model=List[TransactionOut])
+def list_transactions(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Return recent Paytm Wallet & Escrow Reserve ledger entries for the user."""
+    txns = (
+        db.query(Transaction)
+        .filter(Transaction.user_id == current_user.id)
+        .order_by(Transaction.created_at.desc())
+        .limit(30)
+        .all()
     )
+    return [
+        TransactionOut(
+            id=t.id,
+            type=t.type,
+            amount=t.amount,
+            paytm_ref_id=t.paytm_ref_id,
+            description=t.description,
+            created_at=t.created_at.isoformat() if t.created_at else "",
+        )
+        for t in txns
+    ]

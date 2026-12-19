@@ -1,138 +1,134 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import Link from "next/link";
 import { Navbar } from "@/components/ui/Navbar";
 import {
-  ShieldCheck,
   Zap,
   Lock,
-  FileCode,
   ArrowRight,
   CheckCircle2,
-  AlertCircle,
   Sparkles,
   Layers,
   Scale,
-  RefreshCw,
+  Clock,
+  ShieldCheck,
 } from "lucide-react";
 
 export default function LandingPage() {
-  const [activeTab, setActiveTab] = useState<"buyer" | "freelancer">("buyer");
-
   return (
-    <div className="min-h-screen bg-canvas text-primary flex flex-col selection:bg-cobalt selection:text-white">
+    <div className="min-h-screen bg-canvas text-primary flex flex-col selection:bg-paytm-cyan selection:text-paytm-navy">
       <Navbar />
 
       {/* Hero Section */}
-      <section className="relative pt-20 pb-24 md:pt-28 md:pb-32 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full">
+      <section className="relative pt-16 pb-20 md:pt-24 md:pb-28 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full">
         <div className="flex flex-col items-center text-center max-w-4xl mx-auto">
-          {/* Status pill tag */}
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-border bg-surface text-xs font-medium text-secondary mb-8 shadow-sm">
-            <span className="w-2 h-2 rounded-full bg-cobalt animate-pulse" />
-            <span>Protru Protocol v1.0 — Zero-Commission Escrow</span>
+          {/* Paytm-native Hero Pill */}
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-paytm-cyan/40 bg-[#E0F7FE]/70 text-xs font-semibold text-paytm-navy mb-8 shadow-xs">
+            <span className="w-2 h-2 rounded-full bg-paytm-cyan animate-pulse" />
+            <span>Paytm SafePay × ProTru — AI-Verified Milestone Escrow</span>
           </div>
 
-          {/* Hero Headline */}
           <h1 className="font-display font-bold text-4xl sm:text-6xl md:text-7xl text-primary tracking-display leading-[1.08] max-w-4xl">
             Turn informal handshakes into{" "}
-            <span className="relative inline-block text-cobalt">
+            <span className="relative inline-block text-paytm-navy">
               guaranteed payouts.
               <svg
-                className="absolute -bottom-1 left-0 w-full h-2 text-cobalt/25"
+                className="absolute -bottom-1 left-0 w-full h-2.5 text-paytm-cyan/60"
                 viewBox="0 0 100 12"
                 preserveAspectRatio="none"
               >
-                <path d="M0,8 Q50,0 100,8" stroke="currentColor" strokeWidth="3" fill="none" />
+                <path
+                  d="M0,8 Q50,0 100,8"
+                  stroke="currentColor"
+                  strokeWidth="3.5"
+                  fill="none"
+                />
               </svg>
             </span>
           </h1>
 
-          {/* Subtext */}
           <p className="mt-6 text-base sm:text-xl text-secondary max-w-2xl font-normal leading-relaxed">
-            AI-scoped milestone contracts. Instant Razorpay-backed escrow vaults. Absolute proof of work and zero marketplace cuts.
+            AI-scoped milestone contracts. Instant Paytm Wallet &amp; UPI Reserve Pay escrow locks. Automated Gemini deliverable verification and zero marketplace commissions.
           </p>
 
-          {/* Action CTAs */}
           <div className="mt-10 flex flex-col sm:flex-row items-center gap-4 w-full sm:w-auto">
             <Link
               href="/auth"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-lg bg-cobalt text-white font-medium text-sm hover:bg-cobalt-hover transition-all shadow-sm hover:shadow"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-lg bg-paytm-navy text-white font-semibold text-sm hover:bg-paytm-navy-hover transition-all shadow-sm"
             >
-              <span>Launch Escrow Protocol</span>
-              <ArrowRight className="w-4 h-4" />
+              <span>Launch Paytm SafePay Escrow</span>
+              <ArrowRight className="w-4 h-4 text-paytm-cyan" />
             </Link>
             <Link
               href="/dashboard"
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-lg bg-surface border border-border text-primary font-medium text-sm hover:bg-zinc-50 transition-colors shadow-sm"
             >
-              <Layers className="w-4 h-4 text-secondary" />
-              <span>Explore Live Dashboard</span>
+              <Layers className="w-4 h-4 text-paytm-navy" />
+              <span>Open Live Workspace</span>
             </Link>
           </div>
         </div>
 
-        {/* Hero Interactive Contract Preview */}
-        <div className="mt-16 md:mt-20 max-w-3xl mx-auto w-full">
+        {/* Interactive Architectural Preview Card */}
+        <div className="mt-16 max-w-3xl mx-auto w-full">
           <div className="rounded-xl border border-border bg-surface p-6 sm:p-8 shadow-md relative overflow-hidden">
-            {/* Header Strip of the Mock Contract */}
             <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-border">
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5">
                 <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded bg-zinc-100 text-zinc-700 border border-border">
-                  #PRT-104
+                  PTM_ESC_104
                 </span>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#FEF3C7] text-[#D97706] border border-[#FDE68A]">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#D97706]" />
-                  Escrow Locked
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#E0F7FE] text-paytm-navy border border-paytm-cyan/30">
+                  <span className="w-1.5 h-1.5 rounded-full bg-paytm-cyan" />
+                  Paytm Reserve Locked
                 </span>
               </div>
               <div className="text-right">
-                <span className="text-xs text-secondary block">Secured Escrow Value</span>
+                <span className="text-xs text-secondary block">
+                  UPI Reserve Pay Value
+                </span>
                 <span className="font-mono font-bold text-2xl text-primary font-tabular">
                   ₹25,000.00
                 </span>
               </div>
             </div>
 
-            {/* Scope & Counterparties */}
             <div className="py-5 space-y-4">
               <div>
                 <h3 className="font-display font-bold text-lg text-primary tracking-display">
-                  SaaS Brand Identity & Design System Tokens
+                  Fintech Brand Identity &amp; Paytm-Ready UI Kit
                 </h3>
                 <p className="text-sm text-secondary mt-1 leading-relaxed">
-                  Generate comprehensive Figma token library, component catalog in React, and SVG asset kit with 2 minor revision cycles.
+                  Structured into binary, AI-verifiable milestones with 48-hour client review windows and automated URL/file auditing.
                 </p>
               </div>
 
-              {/* Counterparties grid */}
               <div className="grid grid-cols-2 gap-4 p-3.5 rounded-lg bg-zinc-50 border border-border text-xs">
                 <div>
                   <span className="text-secondary font-medium">Buyer / Client</span>
                   <div className="font-mono font-semibold text-primary mt-0.5 flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-cobalt" />
-                    @apex_studio
+                    <span className="w-2 h-2 rounded-full bg-paytm-navy" />
+                    @demo_creator
                   </div>
                 </div>
                 <div>
-                  <span className="text-secondary font-medium">Freelancer / Specialist</span>
+                  <span className="text-secondary font-medium">Freelancer</span>
                   <div className="font-mono font-semibold text-primary mt-0.5 flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-status-verified" />
-                    @neha_design
+                    <span className="w-2 h-2 rounded-full bg-paytm-cyan" />
+                    @alex
                   </div>
                 </div>
               </div>
 
-              {/* Deliverables Checklist */}
               <div>
                 <span className="text-xs font-semibold uppercase tracking-wider text-secondary">
-                  AI-Verified Milestones
+                  Gemini AI Audit Verification (Score ≥ 80)
                 </span>
                 <div className="mt-2 space-y-2">
                   {[
-                    "Complete Figma design tokens (Color, Typography, Shadows, Spacing)",
-                    "Production-ready React Tailwind UI component templates",
-                    "Asset kit export with high-res SVG & optimized SVG sprites",
+                    "Publicly accessible staging URL verified via live HTML extraction",
+                    "Primary CTA, INR pricing, and responsive layout confirmed",
+                    "WCAG contrast & vector SVG assets validated (Score: 91/100)",
                   ].map((item, idx) => (
                     <div
                       key={idx}
@@ -146,199 +142,179 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* Interactive Footer Action Bar */}
             <div className="pt-4 border-t border-border flex flex-wrap items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-2 text-secondary">
-                <Lock className="w-3.5 h-3.5 text-status-escrow" />
-                <span>Vault status: 100% collateralized in SQLite ledger</span>
+                <Lock className="w-3.5 h-3.5 text-paytm-navy" />
+                <span>Held in Paytm Wallet / UPI Reserve Pay ledger</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="px-2.5 py-1 rounded bg-zinc-100 text-secondary border border-border">
-                  Deadline: 48h Remaining
+                <span className="px-2.5 py-1 rounded bg-[#E0F7FE]/70 text-paytm-navy font-mono font-medium inline-flex items-center gap-1">
+                  <Clock className="w-3 h-3 text-paytm-cyan" />
+                  48h Auto-Release Window
                 </span>
-                <button
-                  type="button"
-                  className="px-3 py-1.5 rounded-lg bg-cobalt text-white font-medium hover:bg-cobalt-hover transition-colors shadow-sm"
+                <Link
+                  href="/dashboard"
+                  className="px-3 py-1.5 rounded-lg bg-paytm-navy text-white font-semibold hover:bg-paytm-navy-hover transition-colors shadow-xs"
                 >
-                  Approve & Release (Simulated)
-                </button>
+                  Inspect Live Ledger
+                </Link>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Stats Bar */}
-      <section className="bg-primary text-white border-y border-zinc-800 py-12 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-8 text-center divide-y md:divide-y-0 md:divide-x divide-zinc-800">
+      {/* Stats Bar (Paytm Navy) */}
+      <section className="bg-paytm-navy text-white border-y border-paytm-navy py-12 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-8 text-center divide-y md:divide-y-0 md:divide-x divide-white/15">
           <div className="pt-4 md:pt-0">
-            <div className="font-mono font-bold text-4xl sm:text-5xl text-white font-tabular">
-              44%
+            <div className="font-mono font-bold text-4xl sm:text-5xl text-paytm-cyan font-tabular">
+              ≥ 80/100
             </div>
-            <div className="mt-2 text-xs uppercase tracking-wider text-zinc-400 font-medium">
-              Freelance Scam & Ghosting Reduction
+            <div className="mt-2 text-xs uppercase tracking-wider text-zinc-200 font-medium">
+              Gemini AI Deliverable Gate Score
             </div>
           </div>
           <div className="pt-6 md:pt-0">
             <div className="font-mono font-bold text-4xl sm:text-5xl text-white font-tabular">
+              48 hrs
+            </div>
+            <div className="mt-2 text-xs uppercase tracking-wider text-zinc-200 font-medium">
+              Guaranteed Anti-Ghosting Auto-Release
+            </div>
+          </div>
+          <div className="pt-6 md:pt-0">
+            <div className="font-mono font-bold text-4xl sm:text-5xl text-paytm-cyan font-tabular">
               0%
             </div>
-            <div className="mt-2 text-xs uppercase tracking-wider text-zinc-400 font-medium">
-              Marketplace Commission Deductions
-            </div>
-          </div>
-          <div className="pt-6 md:pt-0">
-            <div className="font-mono font-bold text-4xl sm:text-5xl text-white font-tabular">
-              Instant
-            </div>
-            <div className="mt-2 text-xs uppercase tracking-wider text-zinc-400 font-medium">
-              UPI & Wallet Direct Settlement
+            <div className="mt-2 text-xs uppercase tracking-wider text-zinc-200 font-medium">
+              Commission via Paytm UPI Reserve Pay
             </div>
           </div>
         </div>
       </section>
 
       {/* 3-Step Protocol Breakdown */}
-      <section className="py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full">
-        <div className="text-center max-w-2xl mx-auto mb-16">
-          <span className="text-xs font-mono font-semibold uppercase tracking-wider text-cobalt">
-            Architecture
+      <section className="py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full">
+        <div className="text-center max-w-2xl mx-auto mb-14">
+          <span className="text-xs font-mono font-semibold uppercase tracking-wider text-paytm-cyan">
+            Paytm SafePay Architecture
           </span>
           <h2 className="mt-2 font-display font-bold text-3xl sm:text-4xl text-primary tracking-display">
-            How Protru Eliminates Payment Risk
+            AI-Verified Escrow from Brief to Payout
           </h2>
           <p className="mt-4 text-sm sm:text-base text-secondary">
-            Three deterministic cryptographic steps replace informal WhatsApp messages and speculative invoices.
+            Three deterministic steps replace WhatsApp guesswork, scope creep, and ghosted invoices across India.
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {/* Step 1 */}
-          <div className="rounded-xl border border-border bg-surface p-8 relative flex flex-col justify-between hover:border-zinc-300 transition-colors shadow-sm">
+          <div className="rounded-xl border border-border bg-surface p-8 flex flex-col justify-between shadow-sm">
             <div>
-              <div className="font-mono font-bold text-5xl text-cobalt/15 mb-6">
+              <div className="font-mono font-bold text-5xl text-paytm-navy/10 mb-5">
                 01
               </div>
-              <div className="w-10 h-10 rounded-lg bg-blue-50 text-cobalt flex items-center justify-center mb-5">
+              <div className="w-10 h-10 rounded-lg bg-[#E0F7FE] text-paytm-navy flex items-center justify-center mb-5">
                 <Sparkles className="w-5 h-5" />
               </div>
               <h3 className="font-display font-bold text-xl text-primary tracking-display mb-3">
-                AI Scopes Terms
+                AI Scopes Milestones
               </h3>
               <p className="text-sm text-secondary leading-relaxed">
-                Paste brief chat notes, voice transcripts, or rough specs. Gemini AI parses them into explicit deliverables, timelines, and payment tranches without legal overhead.
+                Enter an English or Hinglish brief + INR budget. Gemini generates weighted milestones summing to 100% with binary acceptance checkboxes.
               </p>
             </div>
-            <div className="mt-8 pt-4 border-t border-border flex items-center gap-2 text-xs text-secondary">
-              <span className="font-mono text-cobalt">Input:</span> Plain English requirements
+            <div className="mt-8 pt-4 border-t border-border text-xs text-secondary font-mono">
+              Powered by gemini-2.5-flash
             </div>
           </div>
 
-          {/* Step 2 */}
-          <div className="rounded-xl border border-border bg-surface p-8 relative flex flex-col justify-between hover:border-zinc-300 transition-colors shadow-sm">
+          <div className="rounded-xl border border-border bg-surface p-8 flex flex-col justify-between shadow-sm">
             <div>
-              <div className="font-mono font-bold text-5xl text-cobalt/15 mb-6">
+              <div className="font-mono font-bold text-5xl text-paytm-navy/10 mb-5">
                 02
               </div>
               <div className="w-10 h-10 rounded-lg bg-amber-50 text-status-escrow flex items-center justify-center mb-5">
                 <Lock className="w-5 h-5" />
               </div>
               <h3 className="font-display font-bold text-xl text-primary tracking-display mb-3">
-                Vault Locks Funds
+                Paytm Reserve Locks Funds
               </h3>
               <p className="text-sm text-secondary leading-relaxed">
-                The buyer funds the contract via Razorpay test mode or wallet balance. Funds are isolated in an irrevocable escrow vault before the freelancer writes a single line of code.
+                Client locks total INR inside the simulated Paytm Wallet &amp; UPI Reserve Pay ledger (`PTM_ESC_...`) before milestone work begins.
               </p>
             </div>
-            <div className="mt-8 pt-4 border-t border-border flex items-center gap-2 text-xs text-secondary">
-              <span className="font-mono text-status-escrow">Status:</span> PENDING_ACCEPTANCE
+            <div className="mt-8 pt-4 border-t border-border text-xs text-secondary font-mono">
+              Status: LOCKED → AI_AUDITING
             </div>
           </div>
 
-          {/* Step 3 */}
-          <div className="rounded-xl border border-border bg-surface p-8 relative flex flex-col justify-between hover:border-zinc-300 transition-colors shadow-sm">
+          <div className="rounded-xl border border-border bg-surface p-8 flex flex-col justify-between shadow-sm">
             <div>
-              <div className="font-mono font-bold text-5xl text-cobalt/15 mb-6">
+              <div className="font-mono font-bold text-5xl text-paytm-navy/10 mb-5">
                 03
               </div>
               <div className="w-10 h-10 rounded-lg bg-emerald-50 text-status-verified flex items-center justify-center mb-5">
                 <Zap className="w-5 h-5" />
               </div>
               <h3 className="font-display font-bold text-xl text-primary tracking-display mb-3">
-                Instant Release
+                AI Audit &amp; 48h Release
               </h3>
               <p className="text-sm text-secondary leading-relaxed">
-                Freelancer submits external proof and triggers Release Request. Buyer reviews and clicks Approve. Funds transfer instantaneously to the freelancer’s available balance.
+                Freelancer submits a live URL or PDF/DOCX/Image. If AI scores ≥ 80/100, a 48h buyer review timer begins before auto-release to Paytm Wallet.
               </p>
             </div>
-            <div className="mt-8 pt-4 border-t border-border flex items-center gap-2 text-xs text-secondary">
-              <span className="font-mono text-status-verified">Outcome:</span> Zero holding periods
+            <div className="mt-8 pt-4 border-t border-border text-xs text-secondary font-mono">
+              Outcome: AWAITING_BUYER → RELEASED
             </div>
           </div>
         </div>
       </section>
 
-      {/* Admin Dispute Mediation featurette */}
-      <section className="bg-zinc-100/60 border-t border-border py-20 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-5xl mx-auto rounded-2xl border border-border bg-surface p-8 sm:p-12 shadow-sm flex flex-col md:flex-row items-center gap-8 justify-between">
-          <div className="space-y-4 max-w-xl">
+      {/* AI Co-Judge Featurette */}
+      <section className="bg-zinc-100/60 border-t border-border py-16 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-5xl mx-auto rounded-2xl border border-border bg-surface p-8 sm:p-10 shadow-sm flex flex-col md:flex-row items-center gap-8 justify-between">
+          <div className="space-y-3 max-w-xl">
             <div className="inline-flex items-center gap-2 text-xs font-mono font-semibold px-2.5 py-1 rounded bg-rose-50 text-status-disputed border border-rose-200">
               <Scale className="w-3.5 h-3.5" />
-              Dispute Resolution Desk
+              AI Co-Judge + Human Split Desk
             </div>
             <h3 className="font-display font-bold text-2xl sm:text-3xl text-primary tracking-display">
-              Built-in Arbitration For Edge Cases
+              Fair 0–100% Split Arbitration for Edge Cases
             </h3>
             <p className="text-sm text-secondary leading-relaxed">
-              When expectations diverge, either party can raise a dispute. Disputed escrows pause automatically for human review where neutral adjudicators can release to the freelancer or refund the buyer with 1 click.
+              When a milestone is disputed, Gemini automatically analyzes the agreement, audit score, and both parties&apos; claims to propose a percentage split—which an admin confirms via an interactive slider.
             </p>
           </div>
           <Link
-            href="/admin"
-            className="shrink-0 inline-flex items-center gap-2 px-5 py-3 rounded-lg border border-border bg-surface hover:bg-zinc-50 text-primary font-semibold text-xs tracking-tight transition-colors shadow-sm"
+            href="/admin/login"
+            className="shrink-0 inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-paytm-navy hover:bg-paytm-navy-hover text-white font-semibold text-xs transition-colors shadow-sm"
           >
-            <span>Preview Dispute Desk</span>
-            <ArrowRight className="w-4 h-4 text-secondary" />
-          </Link>
-        </div>
-      </section>
-
-      {/* Final Call to Action */}
-      <section className="py-24 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto text-center w-full">
-        <h2 className="font-display font-bold text-3xl sm:text-5xl text-primary tracking-display">
-          Start securing your freelance payouts today.
-        </h2>
-        <p className="mt-4 text-secondary text-sm sm:text-base max-w-xl mx-auto">
-          No sign-up fees. No 20% platform taxation. Run local-first or deploy everywhere.
-        </p>
-        <div className="mt-8 flex justify-center gap-4">
-          <Link
-            href="/auth"
-            className="inline-flex items-center gap-2 px-8 py-3.5 rounded-lg bg-cobalt text-white font-medium text-sm hover:bg-cobalt-hover transition-colors shadow-sm"
-          >
-            <span>Create Free Account</span>
+            <ShieldCheck className="w-4 h-4 text-paytm-cyan" />
+            <span>Arbitrator Portal</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
       </section>
 
-      {/* Minimal Architectural Footer */}
       <footer className="mt-auto border-t border-border py-8 px-4 sm:px-6 lg:px-8 bg-surface">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-secondary">
           <div className="flex items-center gap-2">
-            <span className="font-display font-bold text-primary">Protru</span>
+            <span className="font-display font-bold text-paytm-navy">
+              Paytm SafePay × ProTru
+            </span>
             <span>—</span>
-            <span>Protocol for Trust (Local-First Escrow Prototype)</span>
+            <span>AI-Verified Milestone Escrow (Local SQLite Prototype)</span>
           </div>
           <div className="flex items-center gap-6 font-mono text-[11px]">
-            <Link href="/auth" className="hover:text-primary transition-colors">
+            <Link href="/auth" className="hover:text-paytm-navy transition-colors">
               Auth
             </Link>
-            <Link href="/dashboard" className="hover:text-primary transition-colors">
-              Dashboard
+            <Link href="/dashboard" className="hover:text-paytm-navy transition-colors">
+              Workspace
             </Link>
-            <Link href="/admin" className="hover:text-primary transition-colors">
-              Admin Dispute Desk
+            <Link href="/admin/login" className="hover:text-paytm-navy transition-colors">
+              Arbitrator Sign-In
             </Link>
           </div>
         </div>

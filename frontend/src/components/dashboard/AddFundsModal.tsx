@@ -2,15 +2,15 @@
 
 import React, { useState } from "react";
 import { api } from "@/lib/api";
-import { WalletOrder } from "@/types";
+import { PaytmTopupResponse } from "@/types";
 import {
   X,
-  CreditCard,
-  Zap,
+  Wallet,
   CheckCircle2,
   AlertCircle,
   Loader2,
   ShieldCheck,
+  Smartphone,
 } from "lucide-react";
 
 interface AddFundsModalProps {
@@ -21,33 +21,27 @@ interface AddFundsModalProps {
   userName?: string;
 }
 
-declare global {
-  interface Window {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    Razorpay: any;
-  }
-}
-
 export function AddFundsModal({
   isOpen,
   onClose,
   onSuccess,
-  userEmail = "user@protru.io",
-  userName = "Protru User",
+  userName = "protru_user",
 }: AddFundsModalProps) {
   const [amount, setAmount] = useState<number>(5000);
+  const [channel, setChannel] = useState<"UPI Reserve Pay" | "Paytm Wallet (PPI)">(
+    "UPI Reserve Pay"
+  );
   const [loading, setLoading] = useState<boolean>(false);
-  const [demoLoading, setDemoLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState<PaytmTopupResponse | null>(null);
 
   if (!isOpen) return null;
 
-  const quickPicks = [1000, 2500, 5000, 10000, 25000];
+  const quickPicks = [2500, 5000, 12000, 25000, 50000];
 
-  // 1. Primary Path: Razorpay Checkout Integration
-  const handleRazorpayPayment = async () => {
+  const handlePaytmLoad = async () => {
     if (amount <= 0) {
-      setError("Please specify a valid amount in INR.");
+      setError("Please specify a valid INR amount.");
       return;
     }
 
@@ -55,235 +49,190 @@ export function AddFundsModal({
     setError(null);
 
     try {
-      // Step A: Create order on backend
-      const orderData = await api<WalletOrder>("/wallet/create-order", {
+      const data = await api<PaytmTopupResponse>("/wallet/paytm-topup", {
         method: "POST",
-        body: { amount_inr: amount },
+        body: { amount_inr: amount, payment_method: channel },
       });
-
-      // Step B: Ensure Razorpay script loaded
-      if (typeof window.Razorpay === "undefined") {
-        throw new Error(
-          "Razorpay SDK is not loaded. Try using Quick Demo Top-Up or ensure internet access to checkout.razorpay.com."
-        );
-      }
-
-      // Step C: Open Razorpay Test Mode modal
-      const options = {
-        key: orderData.key_id,
-        amount: orderData.amount,
-        currency: orderData.currency || "INR",
-        name: "Protru Escrow Vault",
-        description: `Wallet Escrow Top-Up (₹${amount})`,
-        order_id: orderData.order_id,
-        handler: async function (response: {
-          razorpay_payment_id: string;
-          razorpay_order_id: string;
-          razorpay_signature: string;
-        }) {
-          try {
-            // Step D: Verify payment signature with backend
-            const verifyRes = await api<{ status: string; new_balance: number }>(
-              "/wallet/verify-payment",
-              {
-                method: "POST",
-                body: {
-                  razorpay_order_id: response.razorpay_order_id,
-                  razorpay_payment_id: response.razorpay_payment_id,
-                  razorpay_signature: response.razorpay_signature,
-                  amount_inr: amount,
-                },
-              }
-            );
-
-            onSuccess(verifyRes.new_balance);
-            onClose();
-          } catch (err: unknown) {
-            setError(
-              err instanceof Error
-                ? err.message
-                : "Payment verification failed on the server."
-            );
-          }
-        },
-        prefill: {
-          name: userName,
-          email: userEmail,
-        },
-        theme: {
-          color: "#2563EB",
-        },
-        modal: {
-          ondismiss: function () {
-            setLoading(false);
-          },
-        },
-      };
-
-      const rzp = new window.Razorpay(options);
-      rzp.on("payment.failed", function (failResponse: { error: { description: string } }) {
-        setError(failResponse.error?.description || "Payment failed in Razorpay sandbox.");
-        setLoading(false);
-      });
-
-      rzp.open();
+      setReceipt(data);
+      onSuccess(data.new_balance);
     } catch (err: unknown) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError("Unable to initiate Razorpay checkout.");
-      }
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to simulate Paytm Wallet load."
+      );
     } finally {
       setLoading(false);
     }
   };
 
-  // 2. Secondary Path: Quick Demo Top-Up (Direct credit without active keys)
-  const handleDemoTopUp = async () => {
-    if (amount <= 0) return;
-    setDemoLoading(true);
+  const handleResetAndClose = () => {
+    setReceipt(null);
     setError(null);
-
-    try {
-      const data = await api<{ status: string; new_balance: number }>(
-        "/wallet/demo-topup",
-        {
-          method: "POST",
-          body: { amount_inr: amount },
-        }
-      );
-      onSuccess(data.new_balance);
-      onClose();
-    } catch (err: unknown) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError("Demo top-up failed.");
-      }
-    } finally {
-      setDemoLoading(false);
-    }
+    onClose();
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-surface rounded-2xl border border-border max-w-md w-full p-6 shadow-xl relative overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-border">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-blue-50 text-cobalt flex items-center justify-center">
-              <CreditCard className="w-4 h-4" />
+            <div className="w-9 h-9 rounded-lg bg-paytm-navy text-white flex items-center justify-center">
+              <Wallet className="w-4 h-4 text-paytm-cyan" />
             </div>
             <div>
               <h2 className="font-display font-bold text-lg text-primary tracking-display">
-                Top Up Escrow Vault
+                Paytm Wallet & UPI Reserve Pay
               </h2>
               <span className="text-xs text-secondary">
-                Direct UPI, NetBanking or Test Cards
+                Simulated SafePay Ledger Deposit · @{userName}
               </span>
             </div>
           </div>
           <button
-            onClick={onClose}
+            type="button"
+            onClick={handleResetAndClose}
             className="p-1 rounded-lg text-secondary hover:text-primary hover:bg-zinc-100 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {error && (
-          <div className="mt-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-status-disputed text-xs flex items-start gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-            <div className="flex-1">{error}</div>
-          </div>
-        )}
-
-        {/* Amount Input */}
-        <div className="mt-5 space-y-3">
-          <label className="block text-xs font-semibold uppercase tracking-wider text-secondary">
-            Deposit Amount (INR)
-          </label>
-          <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-secondary font-mono font-bold text-lg">
-              ₹
+        {receipt ? (
+          <div className="mt-5 space-y-4">
+            <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 space-y-2">
+              <div className="flex items-center gap-2 text-status-verified font-semibold text-sm">
+                <CheckCircle2 className="w-5 h-5" />
+                <span>₹{amount.toLocaleString("en-IN")} Loaded to Paytm SafePay</span>
+              </div>
+              <div className="text-xs text-emerald-900 space-y-1 font-mono">
+                <div>Channel: {receipt.channel}</div>
+                <div>Reference ID: {receipt.paytm_ref_id}</div>
+                <div>
+                  Updated Wallet Balance: ₹
+                  {receipt.new_balance.toLocaleString("en-IN", {
+                    minimumFractionDigits: 2,
+                  })}
+                </div>
+              </div>
             </div>
-            <input
-              type="number"
-              min="100"
-              step="100"
-              value={amount || ""}
-              onChange={(e) => setAmount(Number(e.target.value))}
-              placeholder="5000"
-              className="w-full pl-9 pr-4 py-3 bg-surface border border-border rounded-xl text-xl font-mono font-bold text-primary font-tabular focus:outline-none focus:ring-2 focus:ring-cobalt/20 focus:border-cobalt transition-colors"
-            />
-          </div>
 
-          {/* Quick presets */}
-          <div className="flex flex-wrap gap-2 pt-1">
-            {quickPicks.map((pick) => (
+            <button
+              type="button"
+              onClick={handleResetAndClose}
+              className="w-full py-3 rounded-xl bg-paytm-navy hover:bg-paytm-navy-hover text-white font-semibold text-sm transition-colors cursor-pointer"
+            >
+              Return to Escrow Workspace
+            </button>
+          </div>
+        ) : (
+          <>
+            {error && (
+              <div className="mt-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-status-disputed text-xs flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <div className="flex-1">{error}</div>
+              </div>
+            )}
+
+            {/* Channel Selector */}
+            <div className="mt-5 space-y-2">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-secondary">
+                Funding Rail (Simulated)
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                {(["UPI Reserve Pay", "Paytm Wallet (PPI)"] as const).map((opt) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => setChannel(opt)}
+                    className={`p-2.5 rounded-xl border text-left text-xs transition-all cursor-pointer flex items-center gap-2 ${
+                      channel === opt
+                        ? "border-paytm-navy bg-[#E0F7FE]/50 text-paytm-navy font-semibold"
+                        : "border-border bg-surface text-secondary hover:border-zinc-300"
+                    }`}
+                  >
+                    <Smartphone className="w-3.5 h-3.5 shrink-0" />
+                    <span>{opt}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Amount Input */}
+            <div className="mt-5 space-y-3">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-secondary">
+                Load Amount (INR)
+              </label>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-secondary font-mono font-bold text-lg">
+                  ₹
+                </div>
+                <input
+                  type="number"
+                  min="100"
+                  step="100"
+                  value={amount || ""}
+                  onChange={(e) => setAmount(Number(e.target.value))}
+                  placeholder="5000"
+                  className="w-full pl-9 pr-4 py-3 bg-surface border border-border rounded-xl text-xl font-mono font-bold text-primary font-tabular focus:outline-none focus:ring-2 focus:ring-paytm-cyan/30 focus:border-paytm-navy transition-colors"
+                />
+              </div>
+
+              <div className="flex flex-wrap gap-2 pt-1">
+                {quickPicks.map((pick) => (
+                  <button
+                    key={pick}
+                    type="button"
+                    onClick={() => setAmount(pick)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-mono font-medium transition-colors border cursor-pointer ${
+                      amount === pick
+                        ? "bg-paytm-navy text-white border-paytm-navy"
+                        : "bg-surface border-border text-secondary hover:bg-zinc-50 hover:text-primary"
+                    }`}
+                  >
+                    +₹{pick.toLocaleString("en-IN")}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Trust Strip */}
+            <div className="mt-6 p-3 rounded-lg bg-zinc-50 border border-border flex items-center justify-between text-xs text-secondary">
+              <div className="flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-paytm-cyan" />
+                <span>Paytm SafePay Simulated Ledger Lock</span>
+              </div>
+              <span className="font-mono text-[10px] bg-[#E0F7FE] px-1.5 py-0.5 rounded text-paytm-navy font-semibold">
+                LOCAL SQLITE
+              </span>
+            </div>
+
+            {/* Action Button */}
+            <div className="mt-6">
               <button
-                key={pick}
                 type="button"
-                onClick={() => setAmount(pick)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-mono font-medium transition-colors border ${
-                  amount === pick
-                    ? "bg-cobalt text-white border-cobalt"
-                    : "bg-surface border-border text-secondary hover:bg-zinc-50 hover:text-primary"
-                }`}
+                onClick={handlePaytmLoad}
+                disabled={loading || amount <= 0}
+                className="w-full py-3.5 px-4 rounded-xl bg-paytm-navy hover:bg-paytm-navy-hover text-white font-semibold text-sm transition-all shadow-sm flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
               >
-                +₹{pick.toLocaleString("en-IN")}
+                {loading ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin text-paytm-cyan" />
+                    <span>Authorizing {channel}...</span>
+                  </>
+                ) : (
+                  <>
+                    <Wallet className="w-4 h-4 text-paytm-cyan" />
+                    <span>
+                      Load ₹{amount.toLocaleString("en-IN")} via {channel}
+                    </span>
+                  </>
+                )}
               </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Razorpay Trust Strip */}
-        <div className="mt-6 p-3 rounded-lg bg-zinc-50 border border-border flex items-center justify-between text-xs text-secondary">
-          <div className="flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4 text-status-verified" />
-            <span>Razorpay 256-bit Encrypted Checkout</span>
-          </div>
-          <span className="font-mono text-[10px] bg-zinc-200 px-1.5 py-0.5 rounded text-zinc-700">
-            TEST MODE
-          </span>
-        </div>
-
-        {/* Primary Action Button: Razorpay Checkout */}
-        <div className="mt-6 space-y-2.5">
-          <button
-            type="button"
-            onClick={handleRazorpayPayment}
-            disabled={loading || demoLoading || amount <= 0}
-            className="w-full py-3.5 px-4 rounded-xl bg-cobalt hover:bg-cobalt-hover text-white font-medium text-sm transition-all shadow-sm flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
-          >
-            {loading ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Opening Razorpay Gateway...</span>
-              </>
-            ) : (
-              <>
-                <CreditCard className="w-4 h-4" />
-                <span>Pay ₹{amount.toLocaleString("en-IN")} via Razorpay</span>
-              </>
-            )}
-          </button>
-
-          {/* Subtle Secondary Quick Demo Top-Up */}
-          <button
-            type="button"
-            onClick={handleDemoTopUp}
-            disabled={loading || demoLoading || amount <= 0}
-            className="w-full py-2.5 px-4 rounded-xl border border-dashed border-zinc-300 hover:border-zinc-400 bg-surface text-secondary hover:text-primary text-xs font-medium transition-colors flex items-center justify-center gap-1.5"
-          >
-            {demoLoading ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Zap className="w-3.5 h-3.5 text-amber-500" />
-            )}
-            <span>Instant Demo Top-Up (Bypass Payment Gateway)</span>
-          </button>
-        </div>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

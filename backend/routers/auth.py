@@ -5,7 +5,7 @@ Protru — Auth router: register, login, /users/me, /users/search.
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Header, status
+from fastapi import APIRouter, Depends, HTTPException, Header, Query, status
 from pydantic import BaseModel, EmailStr
 from sqlalchemy.orm import Session
 from jose import JWTError, jwt
@@ -46,6 +46,7 @@ class UserOut(BaseModel):
     id: int
     username: str
     email: str
+    role: str = "user"
     available_balance: float
     escrow_locked: float
     total_earned: float
@@ -83,27 +84,29 @@ def _verify_password(plain: str, hashed: str) -> bool:
         return False
 
 
-def _create_token(user_id: int) -> str:
+def _create_token(user_id: int, role: str = "user") -> str:
     expire = datetime.now(timezone.utc) + timedelta(hours=JWT_EXPIRE_HOURS)
-    payload = {"sub": str(user_id), "exp": expire}
+    payload = {"sub": str(user_id), "role": role, "exp": expire}
     return jwt.encode(payload, JWT_SECRET_KEY, algorithm=JWT_ALGORITHM)
 
 
 def get_current_user(
     creds: Optional[HTTPAuthorizationCredentials] = Depends(security),
     x_user_id: Optional[str] = Header(None, alias="X-User-Id"),
+    token: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
 ) -> User:
     """
-    Resolve the current user from either:
+    Resolve the current user from:
       - Authorization: Bearer <jwt>
+      - ?token=<jwt> query param (for protected image/download URLs)
       - X-User-Id header fallback (rapid local testing)
     """
-    # 1. Attempt JWT first
-    if creds and creds.credentials:
+    raw_jwt = (creds.credentials if creds and creds.credentials else None) or token
+    if raw_jwt:
         try:
             payload = jwt.decode(
-                creds.credentials, JWT_SECRET_KEY, algorithms=[JWT_ALGORITHM]
+                raw_jwt, JWT_SECRET_KEY, algorithms=[JWT_ALGORITHM]
             )
             user_id = int(payload.get("sub", 0))
             user = db.query(User).filter(User.id == user_id).first()
@@ -128,6 +131,16 @@ def get_current_user(
     )
 
 
+def require_admin(current_user: User = Depends(get_current_user)) -> User:
+    """Enforce role == 'admin' for Dispute Desk endpoints."""
+    if getattr(current_user, "role", "user") != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="403 Forbidden — Admin Dispute Desk privileges required.",
+        )
+    return current_user
+
+
 # ---------------------------------------------------------------------------
 # Routes
 # ---------------------------------------------------------------------------
@@ -143,12 +156,15 @@ def register(body: RegisterRequest, db: Session = Depends(get_db)):
         username=body.username,
         email=body.email,
         hashed_password=_hash_password(body.password),
+        role="user",
     )
     db.add(user)
     db.commit()
     db.refresh(user)
 
-    return AuthResponse(token=_create_token(user.id), user=UserOut.model_validate(user))
+    return AuthResponse(
+        token=_create_token(user.id, user.role), user=UserOut.model_validate(user)
+    )
 
 
 @router.post("/login", response_model=AuthResponse)
@@ -158,7 +174,9 @@ def login(body: LoginRequest, db: Session = Depends(get_db)):
     if not user or not _verify_password(body.password, user.hashed_password):
         raise HTTPException(401, "Invalid email or password")
 
-    return AuthResponse(token=_create_token(user.id), user=UserOut.model_validate(user))
+    return AuthResponse(
+        token=_create_token(user.id, user.role), user=UserOut.model_validate(user)
+    )
 
 
 @users_router.get("/me", response_model=UserOut)

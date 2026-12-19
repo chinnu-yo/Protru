@@ -2,37 +2,35 @@
 
 import React, { useState } from "react";
 import { api } from "@/lib/api";
-import { Contract } from "@/types";
-import {
-  X,
-  AlertTriangle,
-  Loader2,
-  ShieldAlert,
-} from "lucide-react";
+import { Milestone } from "@/types";
+import { X, AlertTriangle, Loader2, ShieldAlert, Sparkles } from "lucide-react";
 
 interface DisputeModalProps {
   isOpen: boolean;
-  contract: Contract | null;
+  milestone: Milestone | null;
+  contractTitle?: string;
   onClose: () => void;
-  onSuccess: (updatedContract: Contract) => void;
+  onSuccess: (updatedMilestone: Milestone) => void;
 }
 
 export function DisputeModal({
   isOpen,
-  contract,
+  milestone,
+  contractTitle,
   onClose,
   onSuccess,
 }: DisputeModalProps) {
   const [reason, setReason] = useState("");
+  const [freelancerNote, setFreelancerNote] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (!isOpen || !contract) return null;
+  if (!isOpen || !milestone) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!reason.trim()) {
-      setError("Please describe the dispute reason in detail.");
+      setError("Please describe the specific issue or unmet criterion.");
       return;
     }
 
@@ -40,28 +38,27 @@ export function DisputeModal({
     setError(null);
 
     try {
-      const updated = await api<Contract>(`/contracts/${contract.id}/dispute`, {
+      const updated = await api<Milestone>(`/milestones/${milestone.id}/dispute`, {
         method: "POST",
-        body: { reason: reason.trim() },
+        body: {
+          reason: reason.trim(),
+          freelancer_response: freelancerNote.trim() || undefined,
+        },
       });
-
+      setReason("");
+      setFreelancerNote("");
       onSuccess(updated);
       onClose();
     } catch (err: unknown) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError("Failed to raise dispute.");
-      }
+      setError(err instanceof Error ? err.message : "Failed to raise dispute.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-surface rounded-2xl border border-border max-w-md w-full p-6 shadow-xl relative overflow-hidden">
-        {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-border">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-rose-50 text-status-disputed flex items-center justify-center">
@@ -69,14 +66,15 @@ export function DisputeModal({
             </div>
             <div>
               <h2 className="font-display font-bold text-base text-primary tracking-display">
-                Raise Escrow Dispute
+                Raise Milestone Dispute
               </h2>
               <span className="text-xs text-secondary font-mono">
-                Contract #{contract.id}
+                {milestone.title}
               </span>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
             className="p-1 rounded-lg text-secondary hover:text-primary hover:bg-zinc-100 transition-colors"
           >
@@ -92,26 +90,45 @@ export function DisputeModal({
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div className="p-3 rounded-lg bg-zinc-50 border border-border text-xs space-y-1">
-            <div className="text-secondary">Secured Escrow Vault</div>
+            {contractTitle && (
+              <div className="font-semibold text-primary">{contractTitle}</div>
+            )}
+            <div className="text-secondary">Locked in Paytm Reserve Pay</div>
             <div className="font-mono font-bold text-primary font-tabular text-sm">
-              ₹{contract.amount_inr.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+              ₹{milestone.amount_inr.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
             </div>
-            <div className="text-[11px] text-zinc-500">
-              Disputing will freeze the funds in escrow and transfer review to the Admin Resolution Desk.
+            <div className="text-[11px] text-paytm-navy flex items-center gap-1 pt-1">
+              <Sparkles className="w-3 h-3 text-paytm-cyan shrink-0" />
+              <span>
+                Gemini AI Co-Judge will automatically review the audit report & suggest a 0–100% split for the Dispute Desk.
+              </span>
             </div>
           </div>
 
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-secondary mb-1.5">
-              Specific Reason for Non-Approval
+              Client Complaint / Unmet Criteria
             </label>
             <textarea
-              rows={4}
+              rows={3}
               required
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="e.g. Deliverable missing high-resolution SVG exports and captions were not timed accurately according to milestone #2."
-              className="w-full p-3 bg-surface border border-border rounded-lg text-xs text-primary placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-cobalt/20 focus:border-cobalt transition-colors resize-none leading-relaxed"
+              placeholder="e.g. Mobile layout breaks on 375px viewport and checkout button is unlinked."
+              className="w-full p-3 bg-surface border border-border rounded-lg text-xs text-primary placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-paytm-cyan/30 focus:border-paytm-navy transition-colors resize-none leading-relaxed"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-secondary mb-1.5">
+              Optional Freelancer Context (for demo)
+            </label>
+            <input
+              type="text"
+              value={freelancerNote}
+              onChange={(e) => setFreelancerNote(e.target.value)}
+              placeholder="Optional freelancer statement for the AI Co-Judge..."
+              className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-xs text-primary placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-paytm-cyan/30 focus:border-paytm-navy transition-colors"
             />
           </div>
 
@@ -126,14 +143,19 @@ export function DisputeModal({
             <button
               type="submit"
               disabled={loading}
-              className="px-4 py-2 rounded-lg bg-status-disputed hover:bg-red-700 text-white text-xs font-semibold transition-colors shadow-sm flex items-center gap-1.5 disabled:opacity-50"
+              className="px-4 py-2 rounded-lg bg-status-disputed hover:bg-red-700 text-white text-xs font-semibold transition-colors shadow-sm flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
             >
               {loading ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>Running AI Co-Judge...</span>
+                </>
               ) : (
-                <AlertTriangle className="w-3.5 h-3.5" />
+                <>
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                  <span>Escalate to Dispute Desk</span>
+                </>
               )}
-              <span>Submit to Admin Mediation</span>
             </button>
           </div>
         </form>

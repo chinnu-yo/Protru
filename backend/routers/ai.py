@@ -1,12 +1,12 @@
 """
 Protru — AI Router.
 
-Exposes POST /generate-contract.
-Mounted by main.py at prefix "/api/ai".
+Exposes POST /api/ai/generate-contract.
 """
 
 import logging
 import os
+from typing import Optional
 
 from dotenv import load_dotenv
 
@@ -26,45 +26,36 @@ logger = logging.getLogger("protru.ai.router")
 router = APIRouter()
 
 
-# ---------------------------------------------------------------------------
-# Request schema
-# ---------------------------------------------------------------------------
 class ContractPromptRequest(BaseModel):
     """Body for POST /api/ai/generate-contract."""
 
     raw_prompt: str = Field(
         ...,
-        min_length=10,
-        max_length=2000,
-        description="Plain-text project description from the buyer",
-        examples=[
-            "Need a 60s promo video edited with captions by Friday for 2500 rupees"
-        ],
+        min_length=5,
+        max_length=3000,
+        description="Plain-text English or Hinglish project brief from the buyer",
+    )
+    budget_inr: Optional[int] = Field(
+        default=None,
+        ge=100,
+        description="Optional explicit total budget in INR",
     )
 
 
-# ---------------------------------------------------------------------------
-# POST /generate-contract
-# ---------------------------------------------------------------------------
 @router.post(
     "/generate-contract",
     response_model=GeneratedContract,
-    summary="AI Contract Generator",
+    summary="AI Agreement & Milestone Generator",
     description=(
-        "Accepts a raw project description and returns a structured contract "
-        "with title, scope_summary, deliverables, deadline, and amount_inr. "
-        "Uses Gemini AI when available; falls back to deterministic parsing."
+        "Converts a rough English/Hinglish project brief and optional INR budget "
+        "into a structured multi-milestone escrow agreement with binary acceptance criteria."
     ),
 )
 async def generate_contract(body: ContractPromptRequest) -> GeneratedContract:
-    """
-    Convert a buyer's raw project description into a professional
-    escrow contract using Gemini AI with structured output.
-    """
     try:
-        contract = await generate_contract_from_prompt(body.raw_prompt)
-        return contract
-
+        return await generate_contract_from_prompt(
+            body.raw_prompt, budget_inr=body.budget_inr
+        )
     except Exception as exc:
         logger.exception("Unexpected error in generate_contract endpoint")
         raise HTTPException(

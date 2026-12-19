@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { api } from "@/lib/api";
-import { GeneratedContract, Contract } from "@/types";
+import { Contract, GeneratedContract, GeneratedMilestone } from "@/types";
 import {
   X,
   Sparkles,
@@ -10,12 +10,12 @@ import {
   Plus,
   Trash2,
   Calendar,
-  DollarSign,
   AlertCircle,
   Loader2,
   CheckCircle2,
-  Search,
-  Check,
+  ShieldCheck,
+  Smartphone,
+  Clock,
 } from "lucide-react";
 
 interface CreateContractDrawerProps {
@@ -26,6 +26,20 @@ interface CreateContractDrawerProps {
   onOpenAddFunds: () => void;
 }
 
+const DELIVERABLE_TYPES = [
+  "CSV",
+  "JSON",
+  "PDF",
+  "DOCX",
+  "TXT",
+  "UI_IMAGE",
+  "CODE_ZIP",
+  "URL",
+  "VIDEO",
+  "Copywriting Doc",
+  "Branding Deck",
+];
+
 export function CreateContractDrawer({
   isOpen,
   onClose,
@@ -33,28 +47,80 @@ export function CreateContractDrawer({
   availableBalance,
   onOpenAddFunds,
 }: CreateContractDrawerProps) {
-  // Input Step state
   const [rawPrompt, setRawPrompt] = useState("");
+  const [budgetInput, setBudgetInput] = useState<string>("");
   const [freelancerUsername, setFreelancerUsername] = useState("");
-  const [usernameStatus, setUsernameStatus] = useState<"idle" | "checking" | "valid" | "invalid">("idle");
+  const [usernameStatus, setUsernameStatus] = useState<
+    "idle" | "checking" | "valid" | "invalid"
+  >("idle");
 
-  // AI Generation state
   const [generating, setGenerating] = useState(false);
+  const [showLockModal, setShowLockModal] = useState(false);
   const [locking, setLocking] = useState(false);
+  const [lockedContract, setLockedContract] = useState<Contract | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Editable Contract Fields
   const [contractData, setContractData] = useState<GeneratedContract>({
+    project_title: "",
     title: "",
     scope_summary: "",
-    deliverables: [""],
-    deadline: "",
-    amount_inr: 2500,
+    revision_limit: 2,
+    deliverables: [],
+    deadline: "7 business days from escrow lock",
+    amount_inr: 12000,
+    milestones: [
+      {
+        title: "Milestone 1: Initial Draft & Architecture",
+        deliverable_type: "Copywriting Doc",
+        deliverable_description: "Submit structured first-pass draft or spec document.",
+        acceptance_criteria: [
+          "Covers all core requirements stated in the brief",
+          "Zero placeholder or Lorem Ipsum text",
+          "Ready for client review and feedback",
+        ],
+        amount_percent: 40,
+        amount_inr: 4800,
+        review_window_hours: 48,
+      },
+      {
+        title: "Milestone 2: Production Build & Handover",
+        deliverable_type: "URL",
+        deliverable_description: "Live accessible URL or repository PR meeting all specs.",
+        acceptance_criteria: [
+          "Publicly accessible URL or repository submitted",
+          "All core functionality and responsive UI verified",
+          "Zero critical runtime errors or broken links",
+        ],
+        amount_percent: 60,
+        amount_inr: 7200,
+        review_window_hours: 48,
+      },
+    ],
   });
 
   if (!isOpen) return null;
 
-  // Step 1: Handle Freelancer Username validation
+  const totalPct = contractData.milestones.reduce(
+    (acc, m) => acc + Number(m.amount_percent || 0),
+    0
+  );
+
+  const recalculateMilestoneAmounts = (
+    milestones: GeneratedMilestone[],
+    totalInr: number
+  ): GeneratedMilestone[] => {
+    if (milestones.length === 0) return [];
+    let running = 0;
+    return milestones.map((m, idx) => {
+      if (idx === milestones.length - 1) {
+        return { ...m, amount_inr: Math.max(0, totalInr - running) };
+      }
+      const amt = Math.round((totalInr * (m.amount_percent || 0)) / 100);
+      running += amt;
+      return { ...m, amount_inr: amt };
+    });
+  };
+
   const handleValidateUsername = async (handle: string) => {
     const clean = handle.trim().toLowerCase().replace(/^@/, "");
     setFreelancerUsername(clean);
@@ -69,21 +135,15 @@ export function CreateContractDrawer({
       const res = await api<{ exists: boolean; username?: string }>(
         `/users/search?username=${encodeURIComponent(clean)}`
       );
-      if (res && res.exists) {
-        setUsernameStatus("valid");
-      } else {
-        setUsernameStatus("invalid");
-      }
+      setUsernameStatus(res?.exists ? "valid" : "invalid");
     } catch {
-      // If endpoint returns 404 or fails, treat as invalid or unknown
       setUsernameStatus("invalid");
     }
   };
 
-  // Step 2: Call Gemini AI Generator
   const handleGenerateAI = async () => {
     if (!rawPrompt.trim()) {
-      setError("Please describe the project requirements first.");
+      setError("Please describe your project brief (English or Hinglish) first.");
       return;
     }
 
@@ -91,151 +151,201 @@ export function CreateContractDrawer({
     setError(null);
 
     try {
+      const parsedBudget = Number(budgetInput);
       const generated = await api<GeneratedContract>("/ai/generate-contract", {
         method: "POST",
-        body: { raw_prompt: rawPrompt },
+        body: {
+          raw_prompt: rawPrompt.trim(),
+          ...(parsedBudget >= 100 ? { budget_inr: parsedBudget } : {}),
+        },
       });
 
+      const total = Number(generated.amount_inr) || parsedBudget || 10000;
+      const normalizedMilestones = recalculateMilestoneAmounts(
+        generated.milestones || [],
+        total
+      );
+
       setContractData({
-        title: generated.title || "Scoped Project Contract",
-        scope_summary: generated.scope_summary || "",
-        deliverables:
-          generated.deliverables && generated.deliverables.length > 0
-            ? generated.deliverables
-            : ["Standard deliverable export"],
-        deadline: generated.deadline || "Within 7 business days",
-        amount_inr: Number(generated.amount_inr) || 2500,
+        ...generated,
+        title: generated.project_title || generated.title,
+        amount_inr: total,
+        milestones: normalizedMilestones,
       });
     } catch (err: unknown) {
-      // Graceful fallback for local development if Gemini key is missing
-      setContractData({
-        title: "Scoped Freelance Contract",
-        scope_summary: rawPrompt,
-        deliverables: [
-          "Initial design draft / work sample",
-          "Final high-res deliverable export",
-          "1 revision round included",
-        ],
-        deadline: "Friday 6:00 PM",
-        amount_inr: 2500,
-      });
       setError(
         err instanceof Error
-          ? `${err.message} (Using local template for demo)`
-          : "AI generation failed, fallback loaded."
+          ? err.message
+          : "AI generation failed. Please edit milestones manually."
       );
     } finally {
       setGenerating(false);
     }
   };
 
-  // Step 3: Deliverables list management
-  const handleAddDeliverable = () => {
+  const handleTotalBudgetChange = (newTotal: number) => {
     setContractData((prev) => ({
       ...prev,
-      deliverables: [...prev.deliverables, ""],
+      amount_inr: newTotal,
+      milestones: recalculateMilestoneAmounts(prev.milestones, newTotal),
     }));
   };
 
-  const handleUpdateDeliverable = (index: number, val: string) => {
+  const handleUpdateMilestone = (
+    idx: number,
+    patch: Partial<GeneratedMilestone>
+  ) => {
     setContractData((prev) => {
-      const updated = [...prev.deliverables];
-      updated[index] = val;
-      return { ...prev, deliverables: updated };
-    });
-  };
-
-  const handleRemoveDeliverable = (index: number) => {
-    setContractData((prev) => {
-      const updated = prev.deliverables.filter((_, i) => i !== index);
+      const updated = prev.milestones.map((m, i) =>
+        i === idx ? { ...m, ...patch } : m
+      );
       return {
         ...prev,
-        deliverables: updated.length > 0 ? updated : [""],
+        milestones: recalculateMilestoneAmounts(updated, prev.amount_inr),
       };
     });
   };
 
-  // Step 4: Sign & Lock Funds into Escrow
-  const handleSignAndLock = async () => {
+  const handleAddMilestone = () => {
+    setContractData((prev) => {
+      const next = [
+        ...prev.milestones,
+        {
+          title: `Milestone ${prev.milestones.length + 1}: New Deliverable`,
+          deliverable_type: "URL",
+          deliverable_description: "Describe the expected deliverable.",
+          acceptance_criteria: [
+            "Meets project scope requirements",
+            "Zero placeholder text or broken assets",
+            "Ready for client review",
+          ],
+          amount_percent: 0,
+          amount_inr: 0,
+          review_window_hours: 48,
+        },
+      ];
+      return { ...prev, milestones: next };
+    });
+  };
+
+  const handleRemoveMilestone = (idx: number) => {
+    if (contractData.milestones.length <= 1) return;
+    setContractData((prev) => {
+      const next = prev.milestones.filter((_, i) => i !== idx);
+      return {
+        ...prev,
+        milestones: recalculateMilestoneAmounts(next, prev.amount_inr),
+      };
+    });
+  };
+
+  const handleOpenLockConfirmation = () => {
+    setError(null);
     if (!freelancerUsername.trim()) {
-      setError("Please specify the recipient freelancer's username.");
+      setError("Please enter the freelancer's @username (e.g. @alex).");
       return;
     }
     if (!contractData.title.trim()) {
-      setError("Contract title is required.");
+      setError("Project title is required.");
       return;
     }
     if (contractData.amount_inr <= 0) {
-      setError("Escrow amount must be greater than zero.");
+      setError("Total budget must be greater than ₹0.");
+      return;
+    }
+    if (Math.round(totalPct) !== 100) {
+      setError(
+        `Milestone percentages currently sum to ${totalPct}%. They must sum to exactly 100%.`
+      );
       return;
     }
     if (contractData.amount_inr > availableBalance) {
       setError(
-        `Insufficient balance. You need ₹${contractData.amount_inr.toLocaleString(
+        `Insufficient Paytm Wallet balance. Need ₹${contractData.amount_inr.toLocaleString(
           "en-IN"
-        )}, but have only ₹${availableBalance.toLocaleString("en-IN")} available.`
+        )}, available ₹${availableBalance.toLocaleString("en-IN")}.`
       );
       return;
     }
+    setShowLockModal(true);
+  };
 
+  const handleConfirmPaytmLock = async () => {
     setLocking(true);
     setError(null);
 
     try {
-      const createdContract = await api<Contract>("/contracts", {
+      const created = await api<Contract>("/contracts", {
         method: "POST",
         body: {
           freelancer_username: freelancerUsername.trim().toLowerCase().replace(/^@/, ""),
           title: contractData.title.trim(),
           scope_summary: contractData.scope_summary.trim(),
-          deliverables: contractData.deliverables.filter((d) => d.trim().length > 0),
+          revision_limit: contractData.revision_limit || 2,
           deadline: contractData.deadline.trim(),
           amount_inr: contractData.amount_inr,
+          milestones: contractData.milestones.map((m) => ({
+            title: m.title.trim(),
+            deliverable_type: m.deliverable_type,
+            deliverable_description: m.deliverable_description.trim(),
+            acceptance_criteria: m.acceptance_criteria.filter((c) => c.trim().length > 0),
+            amount_percent: m.amount_percent,
+            amount_inr: m.amount_inr,
+            deadline_days: m.deadline_days || 7,
+            review_window_hours: m.review_window_hours || 48,
+          })),
         },
       });
 
-      onSuccess(createdContract);
-      onClose();
+      setLockedContract(created);
+      onSuccess(created);
     } catch (err: unknown) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError("Failed to create contract and lock escrow.");
-      }
+      setError(
+        err instanceof Error ? err.message : "Failed to lock funds in Paytm Reserve Pay."
+      );
+      setShowLockModal(false);
     } finally {
       setLocking(false);
     }
   };
 
+  const handleCloseAll = () => {
+    setShowLockModal(false);
+    setLockedContract(null);
+    setError(null);
+    onClose();
+  };
+
   const isBalanceSufficient = availableBalance >= contractData.amount_inr;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="w-full max-w-xl bg-surface h-full shadow-2xl flex flex-col border-l border-border overflow-hidden">
-        {/* Drawer Header */}
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="w-full max-w-2xl bg-surface h-full shadow-2xl flex flex-col border-l border-border overflow-hidden relative">
+        {/* Header */}
         <div className="p-6 border-b border-border flex items-center justify-between shrink-0 bg-surface">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-cobalt text-white flex items-center justify-center font-bold">
-              <Sparkles className="w-4 h-4" />
+            <div className="w-9 h-9 rounded-lg bg-paytm-navy text-white flex items-center justify-center">
+              <Sparkles className="w-4 h-4 text-paytm-cyan" />
             </div>
             <div>
               <h2 className="font-display font-bold text-lg text-primary tracking-display">
-                Create AI-Scoped Contract
+                AI Agreement & Milestone Architect
               </h2>
               <span className="text-xs text-secondary">
-                Turn plain English into an irrevocable milestone vault
+                Gemini 2.5 Flash · Locks funds via Paytm Wallet / UPI Reserve Pay
               </span>
             </div>
           </div>
           <button
-            onClick={onClose}
+            type="button"
+            onClick={handleCloseAll}
             className="p-1.5 rounded-lg text-secondary hover:text-primary hover:bg-zinc-100 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Drawer Scrollable Body */}
+        {/* Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {error && (
             <div className="p-3.5 rounded-lg bg-rose-50 border border-rose-200 text-status-disputed text-xs flex items-start gap-2.5">
@@ -244,210 +354,349 @@ export function CreateContractDrawer({
             </div>
           )}
 
-          {/* Section 1: AI Prompt Input */}
-          <div className="p-4 rounded-xl bg-zinc-50 border border-border space-y-3">
+          {/* Section 1: Rough Natural-Language Brief (English / Hinglish) */}
+          <div className="p-4 rounded-xl bg-[#F4FAFE] border border-paytm-cyan/30 space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-primary flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-cobalt" />
-                Raw Requirements (AI Scoping)
+              <span className="text-xs font-semibold uppercase tracking-wider text-paytm-navy flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-paytm-cyan" />
+                Project Brief (English or Hinglish)
               </span>
-              <span className="text-[11px] font-mono text-secondary">
-                Powered by Gemini
+              <span className="text-[11px] font-mono text-paytm-navy font-semibold">
+                gemini-2.5-flash
               </span>
             </div>
+
             <textarea
               rows={3}
               value={rawPrompt}
               onChange={(e) => setRawPrompt(e.target.value)}
-              placeholder="e.g. Need a 60s promo video edited with synced captions and color grading by Friday for 2500 rupees"
-              className="w-full p-3 bg-surface border border-border rounded-lg text-xs text-primary placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-cobalt/20 focus:border-cobalt transition-colors resize-none leading-relaxed"
+              placeholder="e.g. Bhai ek D2C coffee brand ke liye Shopify landing page aur Hinglish Meta ad copy chahiye within 7 days, budget 15000 INR"
+              className="w-full p-3 bg-surface border border-border rounded-lg text-xs text-primary placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-paytm-cyan/30 focus:border-paytm-navy transition-colors resize-none leading-relaxed"
             />
-            <div className="flex justify-end">
+
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-semibold text-secondary">
+                  Total Budget (₹):
+                </span>
+                <input
+                  type="number"
+                  min="100"
+                  step="500"
+                  placeholder="Auto or e.g. 15000"
+                  value={budgetInput}
+                  onChange={(e) => setBudgetInput(e.target.value)}
+                  className="w-36 px-2.5 py-1.5 bg-surface border border-border rounded-lg text-xs font-mono font-semibold text-primary focus:outline-none focus:border-paytm-navy"
+                />
+              </div>
+
               <button
                 type="button"
                 onClick={handleGenerateAI}
                 disabled={generating || !rawPrompt.trim()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-primary hover:bg-zinc-800 text-white font-medium text-xs transition-colors shadow-sm disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-paytm-navy hover:bg-paytm-navy-hover text-white font-semibold text-xs transition-colors shadow-sm disabled:opacity-50 cursor-pointer"
               >
                 {generating ? (
                   <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Analyzing & Scoping...</span>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-paytm-cyan" />
+                    <span>Structuring Milestones...</span>
                   </>
                 ) : (
                   <>
-                    <Sparkles className="w-3.5 h-3.5 text-blue-400" />
-                    <span>Auto-Generate Contract</span>
+                    <Sparkles className="w-3.5 h-3.5 text-paytm-cyan" />
+                    <span>Generate Milestones with AI</span>
                   </>
                 )}
               </button>
             </div>
           </div>
 
-          {/* Section 2: Recipient Freelancer */}
-          <div className="space-y-2">
-            <label className="block text-xs font-semibold uppercase tracking-wider text-secondary">
-              Target Freelancer Handle
-            </label>
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-zinc-400 font-mono text-xs">
-                @
+          {/* Section 2: Target Freelancer + Agreement Meta */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-secondary mb-1.5">
+                Target Freelancer Handle
+              </label>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-zinc-400 font-mono text-xs">
+                  @
+                </div>
+                <input
+                  type="text"
+                  placeholder="alex (or priya_studio)"
+                  value={freelancerUsername}
+                  onChange={(e) => handleValidateUsername(e.target.value)}
+                  className="w-full pl-8 pr-10 py-2 bg-surface border border-border rounded-lg text-xs font-mono text-primary placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-paytm-cyan/30 focus:border-paytm-navy"
+                />
+                <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+                  {usernameStatus === "checking" && (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-zinc-400" />
+                  )}
+                  {usernameStatus === "valid" && (
+                    <CheckCircle2 className="w-4 h-4 text-status-verified" />
+                  )}
+                  {usernameStatus === "invalid" && (
+                    <span className="text-[10px] text-status-disputed font-mono">
+                      Not found
+                    </span>
+                  )}
+                </div>
               </div>
-              <input
-                type="text"
-                placeholder="freelancer_username"
-                value={freelancerUsername}
-                onChange={(e) => handleValidateUsername(e.target.value)}
-                className="w-full pl-8 pr-10 py-2.5 bg-surface border border-border rounded-lg text-xs font-mono text-primary placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-cobalt/20 focus:border-cobalt transition-colors"
-              />
-              <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
-                {usernameStatus === "checking" && (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-zinc-400" />
-                )}
-                {usernameStatus === "valid" && (
-                  <CheckCircle2 className="w-4 h-4 text-status-verified" />
-                )}
-                {usernameStatus === "invalid" && (
-                  <span className="text-[10px] text-status-disputed font-mono">
-                    User not found
-                  </span>
-                )}
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-secondary mb-1.5">
+                Revision Limit & Budget (₹)
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="number"
+                  min={1}
+                  max={10}
+                  value={contractData.revision_limit}
+                  onChange={(e) =>
+                    setContractData((prev) => ({
+                      ...prev,
+                      revision_limit: Number(e.target.value) || 2,
+                    }))
+                  }
+                  title="Included revision rounds"
+                  className="px-3 py-2 bg-surface border border-border rounded-lg text-xs font-mono text-primary focus:outline-none focus:border-paytm-navy"
+                />
+                <input
+                  type="number"
+                  min={100}
+                  step={500}
+                  value={contractData.amount_inr || ""}
+                  onChange={(e) => handleTotalBudgetChange(Number(e.target.value))}
+                  className="px-3 py-2 bg-surface border border-border rounded-lg text-xs font-mono font-bold text-primary focus:outline-none focus:border-paytm-navy"
+                />
               </div>
             </div>
           </div>
 
-          {/* Section 3: Structured Fields */}
-          <div className="space-y-4 pt-2">
-            <div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="sm:col-span-2">
               <label className="block text-xs font-semibold uppercase tracking-wider text-secondary mb-1">
-                Contract Title
+                Project Title
               </label>
               <input
                 type="text"
                 value={contractData.title}
                 onChange={(e) =>
-                  setContractData((prev) => ({ ...prev, title: e.target.value }))
+                  setContractData((prev) => ({
+                    ...prev,
+                    title: e.target.value,
+                    project_title: e.target.value,
+                  }))
                 }
-                placeholder="60-Second Promotional Video Edit"
-                className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-xs font-semibold text-primary focus:outline-none focus:ring-2 focus:ring-cobalt/20 focus:border-cobalt transition-colors"
+                placeholder="D2C Brand Landing Page & Ad Copy"
+                className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-xs font-semibold text-primary focus:outline-none focus:border-paytm-navy"
               />
             </div>
 
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-secondary mb-1">
-                Scope Summary
+                Deadline
               </label>
-              <textarea
-                rows={2}
-                value={contractData.scope_summary}
-                onChange={(e) =>
-                  setContractData((prev) => ({
-                    ...prev,
-                    scope_summary: e.target.value,
-                  }))
-                }
-                placeholder="Detailed scope summary..."
-                className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-xs text-primary focus:outline-none focus:ring-2 focus:ring-cobalt/20 focus:border-cobalt transition-colors resize-none leading-relaxed"
-              />
+              <div className="relative">
+                <Calendar className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-2.5" />
+                <input
+                  type="text"
+                  value={contractData.deadline}
+                  onChange={(e) =>
+                    setContractData((prev) => ({ ...prev, deadline: e.target.value }))
+                  }
+                  className="w-full pl-8 pr-3 py-2 bg-surface border border-border rounded-lg text-xs text-primary focus:outline-none focus:border-paytm-navy"
+                />
+              </div>
             </div>
+          </div>
 
-            {/* Deliverables Checklist */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-secondary">
-                  Deliverables & Milestones
-                </label>
-                <button
-                  type="button"
-                  onClick={handleAddDeliverable}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-cobalt hover:text-cobalt-hover"
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-secondary mb-1">
+              Scope Summary
+            </label>
+            <textarea
+              rows={2}
+              value={contractData.scope_summary}
+              onChange={(e) =>
+                setContractData((prev) => ({
+                  ...prev,
+                  scope_summary: e.target.value,
+                }))
+              }
+              className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-xs text-primary focus:outline-none focus:border-paytm-navy resize-none leading-relaxed"
+            />
+          </div>
+
+          {/* Section 3: AI-Generated Milestones with Binary Criteria */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wider text-secondary">
+                  Escrow Milestones ({contractData.milestones.length})
+                </span>
+                <span
+                  className={`font-mono text-[11px] px-2 py-0.5 rounded-full font-semibold ${
+                    Math.round(totalPct) === 100
+                      ? "bg-emerald-50 text-status-verified"
+                      : "bg-rose-50 text-status-disputed"
+                  }`}
                 >
-                  <Plus className="w-3 h-3" />
-                  <span>Add Item</span>
-                </button>
+                  Total Split: {totalPct}%
+                </span>
               </div>
 
-              <div className="space-y-2">
-                {contractData.deliverables.map((item, idx) => (
-                  <div key={idx} className="flex items-center gap-2">
-                    <span className="text-zinc-400 font-mono text-xs">{idx + 1}.</span>
+              <button
+                type="button"
+                onClick={handleAddMilestone}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-paytm-navy hover:text-paytm-cyan cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Milestone</span>
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              {contractData.milestones.map((m, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-xl border border-border bg-zinc-50/70 p-4 space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-paytm-navy text-white">
+                      M{idx + 1}
+                    </span>
+
                     <input
                       type="text"
-                      value={item}
-                      onChange={(e) => handleUpdateDeliverable(idx, e.target.value)}
-                      placeholder="Specific verifiable deliverable item"
-                      className="flex-1 px-3 py-1.5 bg-surface border border-border rounded-lg text-xs text-primary focus:outline-none focus:ring-2 focus:ring-cobalt/20 focus:border-cobalt transition-colors"
+                      value={m.title}
+                      onChange={(e) =>
+                        handleUpdateMilestone(idx, { title: e.target.value })
+                      }
+                      className="flex-1 px-2.5 py-1 bg-surface border border-border rounded-md text-xs font-semibold text-primary focus:outline-none focus:border-paytm-navy"
                     />
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveDeliverable(idx)}
-                      className="p-1.5 text-zinc-400 hover:text-status-disputed hover:bg-zinc-100 rounded transition-colors"
+
+                    <select
+                      value={m.deliverable_type}
+                      onChange={(e) =>
+                        handleUpdateMilestone(idx, {
+                          deliverable_type: e.target.value,
+                        })
+                      }
+                      className="px-2 py-1 bg-surface border border-border rounded-md text-[11px] font-mono text-paytm-navy focus:outline-none"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
+                      {!DELIVERABLE_TYPES.includes(m.deliverable_type) && (
+                        <option value={m.deliverable_type}>
+                          {m.deliverable_type}
+                        </option>
+                      )}
+                      {DELIVERABLE_TYPES.map((dt) => (
+                        <option key={dt} value={dt}>
+                          {dt}
+                        </option>
+                      ))}
+                    </select>
 
-            {/* Deadline and Amount in 2 columns */}
-            <div className="grid grid-cols-2 gap-4 pt-2">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-secondary mb-1">
-                  Target Deadline
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-zinc-400">
-                    <Calendar className="w-3.5 h-3.5" />
+                    {contractData.milestones.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveMilestone(idx)}
+                        className="p-1 text-zinc-400 hover:text-status-disputed"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
-                  <input
-                    type="text"
-                    value={contractData.deadline}
-                    onChange={(e) =>
-                      setContractData((prev) => ({
-                        ...prev,
-                        deadline: e.target.value,
-                      }))
-                    }
-                    placeholder="Friday, 6:00 PM"
-                    className="w-full pl-8 pr-3 py-2 bg-surface border border-border rounded-lg text-xs text-primary focus:outline-none focus:ring-2 focus:ring-cobalt/20 focus:border-cobalt transition-colors"
-                  />
-                </div>
-              </div>
 
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-secondary mb-1">
-                  Escrow Amount (INR)
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-secondary font-mono font-bold text-xs">
-                    ₹
-                  </div>
-                  <input
-                    type="number"
-                    min="100"
-                    step="100"
-                    value={contractData.amount_inr || ""}
+                  <textarea
+                    rows={2}
+                    value={m.deliverable_description}
                     onChange={(e) =>
-                      setContractData((prev) => ({
-                        ...prev,
-                        amount_inr: Number(e.target.value),
-                      }))
+                      handleUpdateMilestone(idx, {
+                        deliverable_description: e.target.value,
+                      })
                     }
-                    placeholder="2500"
-                    className="w-full pl-8 pr-3 py-2 bg-surface border border-border rounded-lg text-xs font-mono font-bold text-primary font-tabular focus:outline-none focus:ring-2 focus:ring-cobalt/20 focus:border-cobalt transition-colors"
+                    className="w-full px-2.5 py-1.5 bg-surface border border-border rounded-md text-xs text-primary focus:outline-none focus:border-paytm-navy resize-none"
                   />
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div className="flex items-center gap-2">
+                      <span className="text-secondary">Weight %:</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={100}
+                        value={m.amount_percent}
+                        onChange={(e) =>
+                          handleUpdateMilestone(idx, {
+                            amount_percent: Number(e.target.value),
+                          })
+                        }
+                        className="w-16 px-2 py-1 bg-surface border border-border rounded text-xs font-mono font-bold text-primary"
+                      />
+                      <span className="font-mono font-bold text-paytm-navy">
+                        = ₹{(m.amount_inr || 0).toLocaleString("en-IN")}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-3 text-[11px] text-secondary font-mono">
+                      <span className="flex items-center gap-1">
+                        Days:
+                        <input
+                          type="number"
+                          min={1}
+                          max={90}
+                          value={m.deadline_days || 7}
+                          onChange={(e) =>
+                            handleUpdateMilestone(idx, {
+                              deadline_days: Number(e.target.value) || 7,
+                            })
+                          }
+                          className="w-12 px-1.5 py-0.5 bg-surface border border-border rounded text-xs font-mono text-primary"
+                        />
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Clock className="w-3 h-3 text-paytm-cyan" />
+                        <span>{m.review_window_hours || 48}h window</span>
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Acceptance Criteria */}
+                  <div className="space-y-1.5 pt-1">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-secondary block">
+                      Objective AI Audit Criteria (Binary Checks)
+                    </span>
+                    {m.acceptance_criteria.map((crit, cIdx) => (
+                      <div key={cIdx} className="flex items-center gap-2">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-paytm-cyan shrink-0" />
+                        <input
+                          type="text"
+                          value={crit}
+                          onChange={(e) => {
+                            const nextCrit = [...m.acceptance_criteria];
+                            nextCrit[cIdx] = e.target.value;
+                            handleUpdateMilestone(idx, {
+                              acceptance_criteria: nextCrit,
+                            });
+                          }}
+                          className="flex-1 px-2 py-1 bg-surface border border-border rounded text-[11px] text-primary focus:outline-none focus:border-paytm-navy"
+                        />
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              ))}
             </div>
           </div>
         </div>
 
-        {/* Drawer Footer Actions */}
+        {/* Footer */}
         <div className="p-6 border-t border-border shrink-0 bg-surface space-y-3">
-          {/* Balance comparison warning */}
           <div className="flex items-center justify-between text-xs">
-            <span className="text-secondary">Your Available Balance:</span>
+            <span className="text-secondary">Paytm Wallet Available Balance:</span>
             <span className="font-mono font-bold text-primary font-tabular">
               ₹{availableBalance.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
             </span>
@@ -455,38 +704,164 @@ export function CreateContractDrawer({
 
           {!isBalanceSufficient && (
             <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-status-escrow text-xs flex items-center justify-between">
-              <span>Shortfall of ₹{(contractData.amount_inr - availableBalance).toLocaleString("en-IN")}</span>
+              <span>
+                Shortfall of ₹
+                {(contractData.amount_inr - availableBalance).toLocaleString("en-IN")}
+              </span>
               <button
                 type="button"
                 onClick={onOpenAddFunds}
-                className="font-bold underline text-status-escrow hover:text-amber-800"
+                className="font-bold underline text-status-escrow hover:text-amber-800 cursor-pointer"
               >
-                Top Up Now
+                Load Paytm Wallet
               </button>
             </div>
           )}
 
           <button
             type="button"
-            onClick={handleSignAndLock}
+            onClick={handleOpenLockConfirmation}
             disabled={locking || !isBalanceSufficient}
-            className="w-full py-3 px-4 rounded-xl bg-cobalt hover:bg-cobalt-hover text-white font-medium text-xs sm:text-sm transition-all shadow-sm flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+            className="w-full py-3.5 px-4 rounded-xl bg-paytm-navy hover:bg-paytm-navy-hover text-white font-semibold text-xs sm:text-sm transition-all shadow-sm flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
           >
-            {locking ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Locking Escrow Vault...</span>
-              </>
-            ) : (
-              <>
-                <Lock className="w-4 h-4" />
-                <span>
-                  Sign & Lock ₹{contractData.amount_inr.toLocaleString("en-IN")} in Escrow
-                </span>
-              </>
-            )}
+            <Lock className="w-4 h-4 text-paytm-cyan" />
+            <span>
+              Lock ₹{contractData.amount_inr.toLocaleString("en-IN")} in Paytm Wallet / UPI Reserve Pay
+            </span>
           </button>
         </div>
+
+        {/* Simulated Paytm Wallet / UPI Reserve Pay Lock Confirmation Modal */}
+        {(showLockModal || lockedContract) && (
+          <div className="absolute inset-0 z-20 bg-black/50 backdrop-blur-sm flex items-center justify-center p-6">
+            <div className="bg-surface rounded-2xl border border-border max-w-md w-full p-6 shadow-2xl space-y-5">
+              {lockedContract ? (
+                <>
+                  <div className="flex items-center gap-3 text-status-verified">
+                    <div className="w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center">
+                      <CheckCircle2 className="w-6 h-6" />
+                    </div>
+                    <div>
+                      <h3 className="font-display font-bold text-lg text-primary">
+                        Paytm Reserve Lock Confirmed
+                      </h3>
+                      <span className="text-xs font-mono text-paytm-navy font-semibold">
+                        Ref ID: {lockedContract.paytm_ref_id}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-xl bg-zinc-50 border border-border text-xs space-y-1.5 font-mono">
+                    <div>Project: {lockedContract.title}</div>
+                    <div>Freelancer: @{lockedContract.freelancer_username}</div>
+                    <div>
+                      Locked Amount: ₹
+                      {lockedContract.amount_inr.toLocaleString("en-IN", {
+                        minimumFractionDigits: 2,
+                      })}
+                    </div>
+                    <div>
+                      Milestones Created: {lockedContract.milestones.length} (All LOCKED)
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleCloseAll}
+                    className="w-full py-3 rounded-xl bg-paytm-navy hover:bg-paytm-navy-hover text-white font-semibold text-sm cursor-pointer"
+                  >
+                    View Live Escrow Contract
+                  </button>
+                </>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between border-b border-border pb-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-lg bg-paytm-navy text-white flex items-center justify-center">
+                        <Smartphone className="w-4 h-4 text-paytm-cyan" />
+                      </div>
+                      <div>
+                        <h3 className="font-display font-bold text-base text-primary">
+                          Confirm Paytm Reserve Pay Lock
+                        </h3>
+                        <span className="text-[11px] text-secondary">
+                          Simulated UPI Mandate & PPI Escrow Vault
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowLockModal(false)}
+                      className="text-secondary hover:text-primary"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="p-4 rounded-xl bg-[#F4FAFE] border border-paytm-cyan/30 space-y-2 text-xs">
+                    <div className="flex justify-between">
+                      <span className="text-secondary">Counterparty</span>
+                      <span className="font-mono font-bold text-primary">
+                        @{freelancerUsername}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-secondary">Milestones</span>
+                      <span className="font-mono font-semibold text-primary">
+                        {contractData.milestones.length} Tranches (48h review window)
+                      </span>
+                    </div>
+                    <div className="flex justify-between pt-2 border-t border-paytm-cyan/20">
+                      <span className="font-semibold text-paytm-navy">
+                        Total Reserve Lock
+                      </span>
+                      <span className="font-mono font-bold text-base text-paytm-navy">
+                        ₹{contractData.amount_inr.toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 text-[11px] text-secondary">
+                    <ShieldCheck className="w-4 h-4 text-paytm-cyan shrink-0" />
+                    <span>
+                      Funds stay locked in SQLite until Gemini AI verifies deliverables (score ≥ 80) and buyer approves or 48h window elapses.
+                    </span>
+                  </div>
+
+                  <div className="flex gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowLockModal(false)}
+                      className="flex-1 py-2.5 rounded-xl border border-border text-xs font-medium text-secondary hover:text-primary"
+                    >
+                      Back
+                    </button>
+                    <button
+                      type="button"
+                      disabled={locking}
+                      onClick={handleConfirmPaytmLock}
+                      className="flex-2 py-2.5 px-4 rounded-xl bg-paytm-navy hover:bg-paytm-navy-hover text-white text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      {locking ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin text-paytm-cyan" />
+                          <span>Locking in Paytm Reserve...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Lock className="w-3.5 h-3.5 text-paytm-cyan" />
+                          <span>
+                            Lock ₹{contractData.amount_inr.toLocaleString("en-IN")} Now
+                          </span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
